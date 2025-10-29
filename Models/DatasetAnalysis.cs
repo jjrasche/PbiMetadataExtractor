@@ -12,9 +12,6 @@ public class DatasetAnalysis
     
     [JsonPropertyName("reports")]
     public List<ReportDefinition> Reports { get; set; } = new();
-    
-    [JsonPropertyName("refresh_history")]
-    public object? RefreshHistory { get; set; }
 }
 
 public class AnalysisMetadata
@@ -82,11 +79,8 @@ public class ReportDefinition
     [JsonPropertyName("pages")]
     public object? Pages { get; set; }
     
-    [JsonPropertyName("raw_definition")]
-    public object? RawDefinition { get; set; }
-    
-    [JsonPropertyName("layout")]
-    public object? Layout { get; set; }
+    [JsonPropertyName("layout_summary")]
+    public LayoutSummary? LayoutSummary { get; set; }
     
     [JsonPropertyName("pbix_export_attempted")]
     public bool PbixExportAttempted { get; set; }
@@ -96,6 +90,78 @@ public class ReportDefinition
     
     [JsonPropertyName("export_errors")]
     public List<string> ExportErrors { get; set; } = new();
+}
+
+public class LayoutSummary
+{
+    [JsonPropertyName("total_pages")]
+    public int TotalPages { get; set; }
+    
+    [JsonPropertyName("total_visuals")]
+    public int TotalVisuals { get; set; }
+    
+    [JsonPropertyName("visual_type_distribution")]
+    public Dictionary<string, int> VisualTypeDistribution { get; set; } = new();
+    
+    [JsonPropertyName("pages")]
+    public List<PageSummary> Pages { get; set; } = new();
+}
+
+public class PageSummary
+{
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = "";
+    
+    [JsonPropertyName("visual_count")]
+    public int VisualCount { get; set; }
+    
+    [JsonPropertyName("visual_types")]
+    public Dictionary<string, int> VisualTypes { get; set; } = new();
+    
+    [JsonPropertyName("page_filters")]
+    public List<string> PageFilters { get; set; } = new();
+    
+    [JsonPropertyName("background_color")]
+    public string? BackgroundColor { get; set; }
+    
+    [JsonPropertyName("page_size")]
+    public string? PageSize { get; set; }
+    
+    [JsonPropertyName("visuals")]
+    public List<VisualSummary> Visuals { get; set; } = new();
+}
+
+public class VisualSummary
+{
+    [JsonPropertyName("type")]
+    public string Type { get; set; } = "";
+    
+    [JsonPropertyName("measures")]
+    public List<string> Measures { get; set; } = new();
+    
+    [JsonPropertyName("dimensions")]
+    public List<string> Dimensions { get; set; } = new();
+    
+    [JsonPropertyName("has_data_labels")]
+    public bool? HasDataLabels { get; set; }
+    
+    [JsonPropertyName("legend_position")]
+    public string? LegendPosition { get; set; }
+    
+    [JsonPropertyName("has_totals")]
+    public bool? HasTotals { get; set; }
+    
+    [JsonPropertyName("has_conditional_formatting")]
+    public bool HasConditionalFormatting { get; set; }
+    
+    [JsonPropertyName("uses_theme_colors")]
+    public bool UsesThemeColors { get; set; } = true;
+    
+    [JsonPropertyName("custom_colors")]
+    public List<string> CustomColors { get; set; } = new();
+    
+    [JsonPropertyName("action_type")]
+    public string? ActionType { get; set; }
 }
 
 public class PowerBiDataset

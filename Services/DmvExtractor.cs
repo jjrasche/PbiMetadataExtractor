@@ -144,7 +144,7 @@ public class DmvExtractor
                 columnLookup[Convert.ToUInt64(column["ID"])] = column["Name"]!.ToString()!;
         }
 
-        // Enrich measures
+        // Enrich measures and remove IDs
         foreach (var measure in rawData["measures"])
         {
             if (measure["TableID"] != null)
@@ -152,9 +152,10 @@ public class DmvExtractor
                 var tableId = Convert.ToUInt64(measure["TableID"]);
                 measure["TableName"] = tableLookup.GetValueOrDefault(tableId, "");
             }
+            measure.Remove("TableID");
         }
 
-        // Enrich columns
+        // Enrich columns and remove IDs
         foreach (var column in rawData["columns"])
         {
             if (column["TableID"] != null)
@@ -162,9 +163,11 @@ public class DmvExtractor
                 var tableId = Convert.ToUInt64(column["TableID"]);
                 column["TableName"] = tableLookup.GetValueOrDefault(tableId, "");
             }
+            column.Remove("ID");
+            column.Remove("TableID");
         }
 
-        // Enrich relationships
+        // Enrich relationships, convert behavior to readable, remove IDs
         foreach (var rel in rawData["relationships"])
         {
             if (rel["FromTableID"] != null)
@@ -178,9 +181,29 @@ public class DmvExtractor
             
             if (rel["ToColumnID"] != null)
                 rel["ToColumn"] = columnLookup.GetValueOrDefault(Convert.ToUInt64(rel["ToColumnID"]), "");
+            
+            // Convert CrossFilteringBehavior to readable string
+            if (rel["CrossFilteringBehavior"] != null)
+            {
+                var behavior = Convert.ToInt32(rel["CrossFilteringBehavior"]);
+                rel["CrossFilteringBehavior"] = behavior switch
+                {
+                    1 => "SingleDirection",
+                    2 => "BothDirections",
+                    3 => "Automatic",
+                    _ => "Unknown"
+                };
+            }
+            
+            // Remove IDs and GUID name
+            rel.Remove("Name");
+            rel.Remove("FromTableID");
+            rel.Remove("ToTableID");
+            rel.Remove("FromColumnID");
+            rel.Remove("ToColumnID");
         }
 
-        // Enrich hierarchies
+        // Enrich hierarchies and remove IDs
         foreach (var hierarchy in rawData["hierarchies"])
         {
             if (hierarchy["TableID"] != null)
@@ -188,9 +211,11 @@ public class DmvExtractor
                 var tableId = Convert.ToUInt64(hierarchy["TableID"]);
                 hierarchy["TableName"] = tableLookup.GetValueOrDefault(tableId, "");
             }
+            hierarchy.Remove("ID");
+            hierarchy.Remove("TableID");
         }
 
-        // Enrich partitions
+        // Simplify partitions - keep only TableName and Mode
         foreach (var partition in rawData["partitions"])
         {
             if (partition["TableID"] != null)
@@ -198,6 +223,18 @@ public class DmvExtractor
                 var tableId = Convert.ToUInt64(partition["TableID"]);
                 partition["TableName"] = tableLookup.GetValueOrDefault(tableId, "");
             }
+            
+            // Remove unnecessary fields
+            partition.Remove("Name");
+            partition.Remove("TableID");
+            partition.Remove("State");
+            partition.Remove("RefreshedTime");
+        }
+
+        // Remove IDs from tables
+        foreach (var table in rawData["tables"])
+        {
+            table.Remove("ID");
         }
 
         return rawData;

@@ -51,17 +51,18 @@ class Program
             
             var workspaceId = await restClient.GetWorkspaceIdByNameAsync(WORKSPACE_NAME);
             Console.WriteLine($"  ✓ Found workspace: {WORKSPACE_NAME} ({workspaceId})");
-            
-            var datasets = await restClient.GetDatasetsInWorkspaceAsync(workspaceId);
+
+			var datasets = (await restClient.GetDatasetsInWorkspaceAsync(workspaceId));
+			var dataset = datasets.FirstOrDefault();
             Console.WriteLine($"  ✓ Found {datasets.Count} datasets\n");
 
             // Step 3: Process each dataset
             Directory.CreateDirectory(OUTPUT_DIR);
             
-            foreach (var dataset in datasets)
-            {
+            // foreach (var dataset in datasets)
+            // {
                 Console.WriteLine($"Processing dataset: {dataset.Name}");
-                Console.WriteLine("───────────────────────────────────────────────────────────");
+                Console.WriteLine("────────────────────────────────────────────────────────────");
                 
                 var analysis = new DatasetAnalysis
                 {
@@ -129,18 +130,18 @@ class Program
                             Console.WriteLine($"      ! No page data available");
                         }
 
-                        // Extract PBIX Layout
+                        // Extract PBIX Layout Summary
                         reportDef.PbixExportAttempted = true;
-                        var (layout, success, errors) = await pbixExtractor.ExtractLayoutAsync(
+                        var (layoutSummary, success, errors) = await pbixExtractor.ExtractLayoutSummaryAsync(
                             workspaceId, report.Id, report.Name);
                         
-                        reportDef.Layout = layout;
+                        reportDef.LayoutSummary = layoutSummary;
                         reportDef.PbixExportSuccess = success;
                         reportDef.ExportErrors = errors;
 
                         if (success)
                         {
-                            Console.WriteLine($"      ✓ Extracted Layout JSON from PBIX");
+                            Console.WriteLine($"      ✓ Extracted Layout Summary from PBIX");
                         }
                         else
                         {
@@ -149,12 +150,6 @@ class Program
                         
                         analysis.Reports.Add(reportDef);
                     }
-
-                    // Get refresh history
-                    Console.WriteLine("\n  Getting refresh history...");
-                    analysis.RefreshHistory = await restClient.GetRefreshHistoryAsync(workspaceId, dataset.Id);
-                    if (analysis.RefreshHistory != null)
-                        Console.WriteLine("  ✓ Refresh history retrieved");
                 }
                 catch (Exception ex)
                 {
@@ -178,7 +173,7 @@ class Program
                 File.WriteAllText(filepath, json);
                 Console.WriteLine($"\n  ✓ Saved to: {filename}");
                 Console.WriteLine();
-            }
+            // }
 
             // Cleanup temp files
             PbixExtractor.CleanupTempDirectory();
