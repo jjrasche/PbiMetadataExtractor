@@ -53,14 +53,14 @@ class Program
             Console.WriteLine($"  ✓ Found workspace: {WORKSPACE_NAME} ({workspaceId})");
 
 			var datasets = (await restClient.GetDatasetsInWorkspaceAsync(workspaceId));
-			var dataset = datasets.FirstOrDefault();
+			// var dataset = datasets.FirstOrDefault();
             Console.WriteLine($"  ✓ Found {datasets.Count} datasets\n");
 
             // Step 3: Process each dataset
             Directory.CreateDirectory(OUTPUT_DIR);
             
-            // foreach (var dataset in datasets)
-            // {
+            foreach (var dataset in datasets)
+            {
                 Console.WriteLine($"Processing dataset: {dataset.Name}");
                 Console.WriteLine("────────────────────────────────────────────────────────────");
                 
@@ -173,7 +173,7 @@ class Program
                 File.WriteAllText(filepath, json);
                 Console.WriteLine($"\n  ✓ Saved to: {filename}");
                 Console.WriteLine();
-            // }
+            }
 
             // Cleanup temp files
             PbixExtractor.CleanupTempDirectory();
