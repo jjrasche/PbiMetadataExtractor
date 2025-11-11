@@ -10,17 +10,23 @@ class Program
     // ============================================================================
     // CONFIGURATION
     // ============================================================================
-    
+
+    // Option 1: Use specific workspace and report IDs (leave null to process all)
+    private const string? WORKSPACE_ID = "6016b42d-b06b-48dc-a66b-f2cc73384125";
+    private const string? REPORT_ID = "657708df-84f1-44cd-983e-0b31ee3e799c";
+
+    // Option 2: Use workspace name (ignored if WORKSPACE_ID is set)
     private const string WORKSPACE_NAME = "PC Team";
+
     private const string OUTPUT_DIR = "output";
-    
+
     // Azure AD - using default Power BI client ID for interactive auth
     private const string TENANT_ID = "ff878c8b-c268-40b6-acc5-8b53ae363edc";
     private const string CLIENT_ID = "ea0616ba-638b-4df5-95b9-636659ae5121";
-    
+
     // Need both XMLA and REST API scopes
-    private static readonly string[] SCOPES = 
-    { 
+    private static readonly string[] SCOPES =
+    {
         "https://analysis.windows.net/powerbi/api/.default"
     };
 
@@ -48,12 +54,23 @@ class Program
             // Step 2: Get workspace and datasets
             Console.WriteLine("2. Discovering workspace and datasets...");
             var restClient = new PowerBiRestClient(accessToken);
-            
-            var workspaceId = await restClient.GetWorkspaceIdByNameAsync(WORKSPACE_NAME);
-            Console.WriteLine($"  ✓ Found workspace: {WORKSPACE_NAME} ({workspaceId})");
 
-			var datasets = (await restClient.GetDatasetsInWorkspaceAsync(workspaceId));
-			// var dataset = datasets.FirstOrDefault();
+            string workspaceId;
+            string workspaceName;
+            if (!string.IsNullOrEmpty(WORKSPACE_ID))
+            {
+                workspaceId = WORKSPACE_ID;
+                workspaceName = await restClient.GetWorkspaceNameByIdAsync(workspaceId);
+                Console.WriteLine($"  ✓ Using workspace: {workspaceName} ({workspaceId})");
+            }
+            else
+            {
+                workspaceId = await restClient.GetWorkspaceIdByNameAsync(WORKSPACE_NAME);
+                workspaceName = WORKSPACE_NAME;
+                Console.WriteLine($"  ✓ Found workspace: {workspaceName} ({workspaceId})");
+            }
+
+            var datasets = (await restClient.GetDatasetsInWorkspaceAsync(workspaceId));
             Console.WriteLine($"  ✓ Found {datasets.Count} datasets\n");
 
             // Step 3: Process each dataset
@@ -70,7 +87,7 @@ class Program
                     {
                         DatasetName = dataset.Name,
                         DatasetId = dataset.Id,
-                        WorkspaceName = WORKSPACE_NAME,
+                        WorkspaceName = workspaceName,
                         WorkspaceId = workspaceId,
                         ExtractedAt = DateTime.UtcNow,
                         ExtractionSuccess = true
@@ -81,7 +98,7 @@ class Program
                 {
                     // Extract DMV data
                     Console.WriteLine("  Extracting DMV data via XMLA endpoint...");
-                    var dmvData = DmvExtractor.ExtractAll(WORKSPACE_NAME, dataset.Name, accessToken);
+                    var dmvData = DmvExtractor.ExtractAll(workspaceName, dataset.Name, accessToken);
                     
                     analysis.DmvData = new DmvData
                     {
@@ -100,10 +117,33 @@ class Program
                     Console.WriteLine("  Finding reports for this dataset...");
                     var allReports = await restClient.GetReportsInWorkspaceAsync(workspaceId);
                     var datasetReports = allReports.Where(r => r.DatasetId == dataset.Id).ToList();
-                    Console.WriteLine($"  ✓ Found {datasetReports.Count} reports\n");
+
+                    // Filter to specific report if REPORT_ID is set
+                    if (!string.IsNullOrEmpty(REPORT_ID))
+                    {
+                        datasetReports = datasetReports.Where(r => r.Id == REPORT_ID).ToList();
+                        if (datasetReports.Count == 0)
+                        {
+                            Console.WriteLine($"  ! Report ID {REPORT_ID} not found in this dataset, skipping...\n");
+                            continue;
+                        }
+                        Console.WriteLine($"  ✓ Found target report: {datasetReports[0].Name}\n");
+                    }
+                    else
+                    {
+                        Console.WriteLine($"  ✓ Found {datasetReports.Count} reports\n");
+                    }
 
                     // Initialize PBIX extractor
                     var pbixExtractor = new PbixExtractor(restClient);
+
+                    // Extract Power Query from first report (M code is at dataset level)
+                    if (datasetReports.Count > 0)
+                    {
+                        var firstReport = datasetReports[0];
+                        analysis.PowerQueryData = await pbixExtractor.ExtractPowerQueryAsync(
+                            workspaceId, firstReport.Id, firstReport.Name);
+                    }
 
                     // Get report definitions
                     foreach (var report in datasetReports)

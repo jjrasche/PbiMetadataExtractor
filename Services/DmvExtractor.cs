@@ -109,134 +109,67 @@ public class DmvExtractor
         return EnrichData(results);
     }
 
-    private static List<Dictionary<string, object?>> DataTableToList(DataTable table)
-    {
-        var list = new List<Dictionary<string, object?>>();
-        
-        foreach (DataRow row in table.Rows)
-        {
-            var dict = new Dictionary<string, object?>();
-            foreach (DataColumn col in table.Columns)
-            {
-                dict[col.ColumnName] = row[col] == DBNull.Value ? null : row[col];
-            }
-            list.Add(dict);
-        }
-        
-        return list;
-    }
+    private static List<Dictionary<string, object?>> DataTableToList(DataTable table) =>
+        table.Rows.Cast<DataRow>()
+            .Select(row => table.Columns.Cast<DataColumn>()
+                .ToDictionary(col => col.ColumnName, col => row[col] == DBNull.Value ? null : row[col]))
+            .ToList();
 
     private static Dictionary<string, List<Dictionary<string, object?>>> EnrichData(
         Dictionary<string, List<Dictionary<string, object?>>> rawData)
     {
-        // Build lookups
-        var tableLookup = new Dictionary<ulong, string>();
-        foreach (var table in rawData["tables"])
-        {
-            if (table["ID"] != null && table["Name"] != null)
-                tableLookup[Convert.ToUInt64(table["ID"])] = table["Name"]!.ToString()!;
-        }
-        
-        var columnLookup = new Dictionary<ulong, string>();
-        foreach (var column in rawData["columns"])
-        {
-            if (column["ID"] != null && column["Name"] != null)
-                columnLookup[Convert.ToUInt64(column["ID"])] = column["Name"]!.ToString()!;
-        }
+        var tableLookup = rawData["tables"]
+            .Where(t => t["ID"] != null && t["Name"] != null)
+            .ToDictionary(t => Convert.ToUInt64(t["ID"]), t => t["Name"]!.ToString()!);
 
-        // Enrich measures and remove IDs
-        foreach (var measure in rawData["measures"])
-        {
-            if (measure["TableID"] != null)
-            {
-                var tableId = Convert.ToUInt64(measure["TableID"]);
-                measure["TableName"] = tableLookup.GetValueOrDefault(tableId, "");
-            }
-            measure.Remove("TableID");
-        }
+        var columnLookup = rawData["columns"]
+            .Where(c => c["ID"] != null && c["Name"] != null)
+            .ToDictionary(c => Convert.ToUInt64(c["ID"]), c => c["Name"]!.ToString()!);
 
-        // Enrich columns and remove IDs
-        foreach (var column in rawData["columns"])
-        {
-            if (column["TableID"] != null)
-            {
-                var tableId = Convert.ToUInt64(column["TableID"]);
-                column["TableName"] = tableLookup.GetValueOrDefault(tableId, "");
-            }
-            column.Remove("ID");
-            column.Remove("TableID");
-        }
-
-        // Enrich relationships, convert behavior to readable, remove IDs
-        foreach (var rel in rawData["relationships"])
-        {
-            if (rel["FromTableID"] != null)
-                rel["FromTable"] = tableLookup.GetValueOrDefault(Convert.ToUInt64(rel["FromTableID"]), "");
-            
-            if (rel["ToTableID"] != null)
-                rel["ToTable"] = tableLookup.GetValueOrDefault(Convert.ToUInt64(rel["ToTableID"]), "");
-            
-            if (rel["FromColumnID"] != null)
-                rel["FromColumn"] = columnLookup.GetValueOrDefault(Convert.ToUInt64(rel["FromColumnID"]), "");
-            
-            if (rel["ToColumnID"] != null)
-                rel["ToColumn"] = columnLookup.GetValueOrDefault(Convert.ToUInt64(rel["ToColumnID"]), "");
-            
-            // Convert CrossFilteringBehavior to readable string
-            if (rel["CrossFilteringBehavior"] != null)
-            {
-                var behavior = Convert.ToInt32(rel["CrossFilteringBehavior"]);
-                rel["CrossFilteringBehavior"] = behavior switch
-                {
-                    1 => "SingleDirection",
-                    2 => "BothDirections",
-                    3 => "Automatic",
-                    _ => "Unknown"
-                };
-            }
-            
-            // Remove IDs and GUID name
-            rel.Remove("Name");
-            rel.Remove("FromTableID");
-            rel.Remove("ToTableID");
-            rel.Remove("FromColumnID");
-            rel.Remove("ToColumnID");
-        }
-
-        // Enrich hierarchies and remove IDs
-        foreach (var hierarchy in rawData["hierarchies"])
-        {
-            if (hierarchy["TableID"] != null)
-            {
-                var tableId = Convert.ToUInt64(hierarchy["TableID"]);
-                hierarchy["TableName"] = tableLookup.GetValueOrDefault(tableId, "");
-            }
-            hierarchy.Remove("ID");
-            hierarchy.Remove("TableID");
-        }
-
-        // Simplify partitions - keep only TableName and Mode
-        foreach (var partition in rawData["partitions"])
-        {
-            if (partition["TableID"] != null)
-            {
-                var tableId = Convert.ToUInt64(partition["TableID"]);
-                partition["TableName"] = tableLookup.GetValueOrDefault(tableId, "");
-            }
-            
-            // Remove unnecessary fields
-            partition.Remove("Name");
-            partition.Remove("TableID");
-            partition.Remove("State");
-            partition.Remove("RefreshedTime");
-        }
-
-        // Remove IDs from tables
-        foreach (var table in rawData["tables"])
-        {
-            table.Remove("ID");
-        }
+        rawData["measures"].ForEach(m => EnrichWithTableName(m, tableLookup));
+        rawData["columns"].ForEach(c => { EnrichWithTableName(c, tableLookup); c.Remove("ID"); });
+        rawData["relationships"].ForEach(r => EnrichRelationship(r, tableLookup, columnLookup));
+        rawData["hierarchies"].ForEach(h => { EnrichWithTableName(h, tableLookup); h.Remove("ID"); });
+        rawData["partitions"].ForEach(p => {
+            EnrichWithTableName(p, tableLookup);
+            new[] { "Name", "State", "RefreshedTime" }.ToList().ForEach(k => p.Remove(k));
+        });
+        rawData["tables"].ForEach(t => t.Remove("ID"));
 
         return rawData;
+    }
+
+    private static void EnrichWithTableName(Dictionary<string, object?> item, Dictionary<ulong, string> tableLookup)
+    {
+        if (item["TableID"] != null)
+            item["TableName"] = tableLookup.GetValueOrDefault(Convert.ToUInt64(item["TableID"]), "");
+        item.Remove("TableID");
+    }
+
+    private static void EnrichRelationship(
+        Dictionary<string, object?> rel,
+        Dictionary<ulong, string> tableLookup,
+        Dictionary<ulong, string> columnLookup)
+    {
+        if (rel["FromTableID"] != null)
+            rel["FromTable"] = tableLookup.GetValueOrDefault(Convert.ToUInt64(rel["FromTableID"]), "");
+        if (rel["ToTableID"] != null)
+            rel["ToTable"] = tableLookup.GetValueOrDefault(Convert.ToUInt64(rel["ToTableID"]), "");
+        if (rel["FromColumnID"] != null)
+            rel["FromColumn"] = columnLookup.GetValueOrDefault(Convert.ToUInt64(rel["FromColumnID"]), "");
+        if (rel["ToColumnID"] != null)
+            rel["ToColumn"] = columnLookup.GetValueOrDefault(Convert.ToUInt64(rel["ToColumnID"]), "");
+
+        if (rel["CrossFilteringBehavior"] != null)
+            rel["CrossFilteringBehavior"] = Convert.ToInt32(rel["CrossFilteringBehavior"]) switch
+            {
+                1 => "SingleDirection",
+                2 => "BothDirections",
+                3 => "Automatic",
+                _ => "Unknown"
+            };
+
+        new[] { "Name", "FromTableID", "ToTableID", "FromColumnID", "ToColumnID" }
+            .ToList().ForEach(k => rel.Remove(k));
     }
 }

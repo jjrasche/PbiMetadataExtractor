@@ -6,10 +6,13 @@ public class DatasetAnalysis
 {
     [JsonPropertyName("metadata")]
     public AnalysisMetadata Metadata { get; set; } = new();
-    
+
     [JsonPropertyName("dmv_data")]
     public DmvData DmvData { get; set; } = new();
-    
+
+    [JsonPropertyName("power_query")]
+    public PowerQueryData? PowerQueryData { get; set; }
+
     [JsonPropertyName("reports")]
     public List<ReportDefinition> Reports { get; set; } = new();
 }
@@ -195,4 +198,58 @@ public class PowerBiReport
     
     [JsonPropertyName("webUrl")]
     public string? WebUrl { get; set; }
+}
+
+public class PowerQueryData
+{
+    [JsonPropertyName("extraction_method")]
+    public string ExtractionMethod { get; set; } = "";
+
+    [JsonPropertyName("extraction_success")]
+    public bool ExtractionSuccess { get; set; }
+
+    [JsonPropertyName("errors")]
+    public List<string> Errors { get; set; } = new();
+
+    [JsonPropertyName("queries")]
+    public List<PowerQueryDefinition> Queries { get; set; } = new();
+
+    [JsonPropertyName("parameters")]
+    public List<PowerQueryParameter> Parameters { get; set; } = new();
+}
+
+public class PowerQueryDefinition
+{
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = "";
+
+    [JsonPropertyName("m_code")]
+    public string MCode { get; set; } = "";
+
+    [JsonPropertyName("steps")]
+    public List<string> Steps { get; set; } = new();
+
+    [JsonPropertyName("is_parameter")]
+    public bool IsParameter { get; set; }
+
+    [JsonPropertyName("description")]
+    public string? Description { get; set; }
+}
+
+public class PowerQueryParameter
+{
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = "";
+
+    [JsonPropertyName("type")]
+    public string Type { get; set; } = "";
+
+    [JsonPropertyName("current_value")]
+    public string? CurrentValue { get; set; }
+
+    [JsonPropertyName("m_code")]
+    public string MCode { get; set; } = "";
+
+    [JsonPropertyName("description")]
+    public string? Description { get; set; }
 }
