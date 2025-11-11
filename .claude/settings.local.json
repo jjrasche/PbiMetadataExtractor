@@ -6,7 +6,16 @@
       "WebFetch(domain:bengribaudo.com)",
       "WebFetch(domain:radacad.com)",
       "WebFetch(domain:github.com)",
-      "WebFetch(domain:stackoverflow.com)"
+      "WebFetch(domain:stackoverflow.com)",
+      "Bash(dotnet run)",
+      "Bash(xargs:*)",
+      "Bash(cat:*)",
+      "Bash(timeout 90 dotnet run:*)",
+      "Bash(timeout 60 dotnet run:*)",
+      "WebFetch(domain:barakatharoon.com)",
+      "Bash(python3:*)",
+      "Bash(timeout 120 dotnet run:*)",
+      "Bash(dotnet script:*)"
     ],
     "deny": [],
     "ask": []

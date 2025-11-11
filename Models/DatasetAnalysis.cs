@@ -7,6 +7,9 @@ public class DatasetAnalysis
     [JsonPropertyName("metadata")]
     public AnalysisMetadata Metadata { get; set; } = new();
 
+    [JsonPropertyName("data_sources")]
+    public DataSourceSummary DataSources { get; set; } = new();
+
     [JsonPropertyName("dmv_data")]
     public DmvData DmvData { get; set; } = new();
 
@@ -252,4 +255,48 @@ public class PowerQueryParameter
 
     [JsonPropertyName("description")]
     public string? Description { get; set; }
+}
+public class DataSourceSummary
+{
+    [JsonPropertyName("total_sources")]
+    public int TotalSources { get; set; }
+
+    [JsonPropertyName("sources")]
+    public List<DataSourceInfo> Sources { get; set; } = new();
+
+    [JsonPropertyName("source_tables")]
+    public List<SourceTableInfo> SourceTables { get; set; } = new();
+}
+
+public class DataSourceInfo
+{
+    [JsonPropertyName("type")]
+    public string Type { get; set; } = "";
+
+    [JsonPropertyName("server")]
+    public string? Server { get; set; }
+
+    [JsonPropertyName("database")]
+    public string? Database { get; set; }
+
+    [JsonPropertyName("file_path")]
+    public string? FilePath { get; set; }
+
+    [JsonPropertyName("tables_using")]
+    public List<string> TablesUsing { get; set; } = new();
+}
+
+public class SourceTableInfo
+{
+    [JsonPropertyName("power_bi_table")]
+    public string PowerBiTable { get; set; } = "";
+
+    [JsonPropertyName("source_type")]
+    public string SourceType { get; set; } = "";
+
+    [JsonPropertyName("external_tables")]
+    public List<string> ExternalTables { get; set; } = new();
+
+    [JsonPropertyName("is_calculated")]
+    public bool IsCalculated { get; set; }
 }

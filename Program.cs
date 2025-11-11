@@ -110,7 +110,10 @@ class Program
                         Partitions = dmvData["partitions"],
                         Roles = dmvData["roles"]
                     };
-                    
+
+                    // Build data source summary
+                    analysis.DataSources = DmvExtractor.BuildDataSourceSummary(dmvData["partitions"]);
+
                     Console.WriteLine("  ✓ DMV extraction complete\n");
 
                     // Get reports using this dataset
